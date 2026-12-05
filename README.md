@@ -1,31 +1,31 @@
 # PFT Navigator · Team 16
 
-PFT Navigator helps students find rooms and classes inside Patrick F. Taylor Hall. The Windows MVP runs in the existing Unreal Engine 5.8 digital twin. It includes a local directory, room previews and first-floor walking directions with animated arrows, an overview map, and a list of upcoming turns. Class filters use selected Fall 2026 CSC lecture meetings.
+PFT Navigator helps students find rooms and classes in Patrick F. Taylor Hall and follow first-floor walking directions in Unreal Engine 5.8.
 
-The GitHub repo contains the Navigator plugin, JSON data, build tools, tests, and docs. LSU Perforce holds the Unreal project, building assets, and shared `DigitalTwinTools` plugin. Building from source requires access to both.
+## Run the Windows demo
 
-## Play the packaged Windows demo
+1. Get the Windows demo ZIP from the team and extract the entire archive.
+2. Open the extracted `Windows` folder and double-click **Play PFT Demo Offline.cmd**.
+3. Choose **Skip tour**, search for **Commons**, select **PFT Commons**, and choose **Walk there**. Follow the gold arrows with **WASD**. Hold the left mouse button in the scene to look around.
 
-1. Get the Windows demo ZIP from the team. Allow about 3 GB for the ZIP and extracted demo.
-2. Extract the entire ZIP to a local folder and open **Play PFT Demo Offline.cmd** in the `Windows` folder. If Windows reports a missing Visual C++ runtime, run the included `Engine\Extras\Redist\en-us\vc_redist.x64.exe`, then open the demo again.
-3. Choose **Skip tour**. In PFT Navigator, search **Commons**, select **PFT Commons**, and choose **Preview route** or **Walk there**. Walk with WASD and hold the left mouse button in the scene to look around.
-4. To try class search, enable **Find a class by instructor or time** and enter **Duncan** in the instructor field. Choose **Wednesday** and **10:30 AM** to find **CSC 1350** in **PFT 1200**.
+If Windows reports a missing Visual C++ runtime, run `Engine\Extras\Redist\en-us\vc_redist.x64.exe` from the extracted `Windows` folder and relaunch. See [Navigator controls and class search](docs/navigator-plugin.md) for more ways to use the demo.
 
 ## Build the Windows demo from source
 
-Install Unreal Engine **5.8**, Microsoft C++ Build Tools with the Windows SDK and .NET Framework 4.8 SDK, Python **3.10+**, and Perforce P4V with the `p4` CLI. Follow [Windows Unreal setup](docs/unreal-setup.md) and [Perforce setup](docs/perforce-setup.md). Use your own Perforce login and verify your workspace maps both the PFT project and the shared plugin.
+The GitHub repo contains the Navigator plugin, data, tools, and tests. LSU Perforce supplies the Unreal project, building assets, and shared `DigitalTwinTools` plugin.
 
-Use a clean Perforce workspace and a pending changelist for the build. Sync the project and shared plugin, then apply first-floor shelf **42426** in that workspace. Close Unreal Editor and the demo before packaging. Leave room for compiled code, cooked content, and staging files as well as the final package. Run these commands from the root of this Git checkout.
+<details>
+<summary>Windows setup and build commands</summary>
+
+1. Follow the [Unreal setup](docs/unreal-setup.md) and [Perforce setup](docs/perforce-setup.md). Install Python **3.10+** and sync both the Unreal project and shared plugin.
+2. Create a pending Perforce changelist. Close Unreal Editor and any running demo.
+3. From the root of this Git checkout, set `$Project` to your synced `.uproject` file and run the commands below. Resolve any Perforce conflicts before running the installer.
 
 ```powershell
-# Use your synced project path and the number of your pending changelist.
 $Project = 'C:\path\to\PFTDigitalTwin.uproject'
 $Change = Read-Host 'Pending Perforce changelist number'
 
 Push-Location (Split-Path -Parent $Project)
-p4 login -s
-p4 where PFTDigitalTwin.uproject
-p4 where Plugins/DigitalTwinTools/DigitalTwinTools.uplugin
 p4 unshelve -s 42426 -c $Change
 Pop-Location
 
@@ -35,9 +35,26 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\package_first_fl
     -Project $Project -FullCook -VerifyOffline -ArchiveDirectory "$env:USERPROFILE\PFTDemo"
 ```
 
-Resolve any Perforce conflicts and fix any setup or installer error before continuing. The first cook can take a while because Unreal prepares the map and its dependencies. A successful run publishes `PFTDemo\Windows` in your user folder. The package's `PFTDemoBuild.json` records the source revision, map, and test results.
+When the build finishes, open `PFTDemo\Windows` in your user folder and run **Play PFT Demo Offline.cmd**. See the [first-floor build guide](docs/first-floor-build.md) for custom engine paths, cook reuse, and troubleshooting.
 
-Use `-EngineRoot` with the package command if Unreal 5.8 is installed in a custom location. For later C++ changes on the same machine, see the [cook reuse and troubleshooting instructions](docs/first-floor-build.md). Keep the Unreal project, assets, and generated build output in their local or Perforce locations.
+</details>
+
+## Project Kanban
+
+The 10 cards and 30 points below come from Jayden Hong's original project plan. The two Unity cards were carried out in Unreal Engine 5.8.
+
+| Task | Original card | Points | Status | Project outcome |
+| --- | --- | ---: | --- | --- |
+| 1 | Get everyone set up on Perforce server | 3 | Local setup verified | Documented LSU Perforce access and verified the local workspace. Each teammate's access still needed individual confirmation. [Perforce setup](docs/perforce-setup.md) |
+| 2 | Import digital twin in Unity | 1 | Done in Unreal | Opened and built the existing twin in UE 5.8 and created a standalone first-floor demo map. [Unreal setup](docs/unreal-setup.md), [first-floor map](docs/first-floor-build.md) |
+| 3 | Create course and room JSON structure | 4 | Done | Defined and validated the directory format. Added room, faculty, department, and selected Fall 2026 CSC lecture data. [Data format and sources](docs/data-schema.md) |
+| 4 | Implement JSON loading in Unity | 2 | Done in Unreal | The Navigator plugin loads, validates, and searches the local JSON directory. [Unreal directory loader](https://github.com/CSC-3380-Fall-2026/Team-16/pull/7) |
+| 5 | Connect search results to rooms | 3 | Done | Linked room and class results to mapped locations and added room previews. Students can filter classes by instructor and meeting time and save them in My classes. [Room markers](https://github.com/CSC-3380-Fall-2026/Team-16/pull/8), [Navigator controls](docs/navigator-plugin.md) |
+| 6 | Implement 3D exploration controls | 4 | Done | Added a search panel, a flying exploration camera, and a control to return to first-person movement. The demo pass improved the panel and map at 720p. [Exploration controls](https://github.com/CSC-3380-Fall-2026/Team-16/pull/9), [demo integration](https://github.com/CSC-3380-Fall-2026/Team-16/pull/115) |
+| 7 | Develop room A to room B routing system | 4 | Done for the first floor | Built a walking graph for supported first-floor destinations and added route previews, an estimated walk time, and automatic rerouting. [Walking directions](docs/navigator-plugin.md) |
+| 8 | Add first-person guide | 4 | Done for the first floor | Added animated arrows, turn instructions, a walking map, and arrival feedback. [Guided walking](https://github.com/CSC-3380-Fall-2026/Team-16/pull/72), [demo integration](https://github.com/CSC-3380-Fall-2026/Team-16/pull/115) |
+| 9 | Test all features | 2 | Windows demo verified | Added Python and Unreal tests and packaged offline walkthroughs for startup, room search, guided arrival, and rerouting. [Build and verification](docs/first-floor-build.md) |
+| 10 | Fix all errors | 3 | Demo fixes shipped | Fixed missing materials, input and preview problems, and guidance issues found while preparing the demo. [Map fixes](docs/first-floor-build.md), [route fixes](https://github.com/CSC-3380-Fall-2026/Team-16/pull/132) |
 
 ## Run checks
 
@@ -53,8 +70,6 @@ From the packaged `Windows` folder, run the offline checks with the game closed.
 ```powershell
 & '.\Play PFT Demo.cmd' verifyoffline
 ```
-
-The offline suite checks startup and onboarding, walking to the Commons, guided arrival, the cross-building route to C1007, and automatic rerouting. See [Navigator controls](docs/navigator-plugin.md) and the [first-floor build guide](docs/first-floor-build.md) for more checks.
 
 ## Team and design
 
