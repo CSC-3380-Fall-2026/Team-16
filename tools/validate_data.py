@@ -6,18 +6,22 @@
 # Run from the root of the repo:
 #   python tools/validate_data.py
 
+from __future__ import annotations
 import json
 import math
 import os
 import re
 import sys
 from collections import deque
+from typing import Any
 
 DATA_FOLDER = os.path.join(os.path.dirname(__file__), "..", "data")
 WALKING_EDGES = ((1, 0), (0, 1), (-1, 0), (0, -1))
 
+# One row from data file
+Row = dict[str, Any]
 # The fields every row in each file needs to have
-REQUIRED_FIELDS = {
+REQUIRED_FIELDS: dict[str, list[str]] = {
     "rooms.json": ["Name", "RoomNumber", "DisplayName", "Floor", "RoomType"],
     "faculty.json": ["Name", "FullName", "DepartmentId", "OfficeRoomId"],
     "courses.json": ["Name", "CourseCode", "CourseTitle", "DepartmentId", "RoomId"],
@@ -25,7 +29,7 @@ REQUIRED_FIELDS = {
 }
 
 
-def load_file(folder, file_name):
+def load_file(folder: str | os.PathLike[str], file_name: str) -> Any:
     """Loads one of the data files.
     Params: folder - the data folder, file_name - the file to load
     Returns: the list of rows, or None if the file is missing or isn't valid JSON
@@ -38,7 +42,7 @@ def load_file(folder, file_name):
         return None
 
 
-def get_ids(rows):
+def get_ids(rows: list[Row]) -> set[Any]:
     """Gets all the IDs (the "Name" field) from a file's rows.
     Params: rows - the rows from one file
     Returns: a set of the IDs, used to check if a reference exists
@@ -46,12 +50,12 @@ def get_ids(rows):
     return {row.get("Name") for row in rows}
 
 
-def check_required_fields(file_name, rows):
+def check_required_fields(file_name: str, rows: list[Row]) -> list[str]:
     """Makes sure every row has all of its required fields and none are empty.
     Params: file_name - which file the rows are from, rows - the rows to check
     Returns: a list of errors (empty if everything is fine)
     """
-    errors = []
+    errors: list[str] = []
     for row in rows:
         row_id = row.get("Name", "(row with no Name)")
         for field in REQUIRED_FIELDS[file_name]:
@@ -61,8 +65,8 @@ def check_required_fields(file_name, rows):
     return errors
 
 
-def check_field_types(file_name, rows):
-    errors = []
+def check_field_types(file_name: str, rows: list[Row]) -> list[str]:
+    errors: list[str] = []
     for row in rows:
         for field in REQUIRED_FIELDS[file_name]:
             value = row.get(field)
@@ -80,15 +84,16 @@ def check_field_types(file_name, rows):
 TIME_PATTERN = r"(?:[01][0-9]|2[0-3]):[0-5][0-9]"
 
 
-def check_course_schedules(rows):
+def check_course_schedules(rows: list[Row]) -> list[str]:
     """Validate optional instructor, meeting days, and start time as a group.
     EndTime is optional too, but it only makes sense with the rest of the schedule
     and it has to be after StartTime, or the app can't tell if a class is going on right now.
     """
-    errors = []
+    errors: list[str] = []
     for row in rows:
         if not {"Instructor", "MeetingDays", "StartTime", "EndTime"} & row.keys():
             continue
+        start: Any
         instructor, days, start = (row.get(key) for key in ("Instructor", "MeetingDays", "StartTime"))
         if not isinstance(instructor, str) or not instructor or instructor != instructor.strip():
             errors.append(f"courses.json: {row.get('Name')} has invalid Instructor")
@@ -105,7 +110,7 @@ def check_course_schedules(rows):
     return errors
 
 
-def check_room_conflicts(rows):
+def check_room_conflicts(rows: list[Row]) -> list[str]:
     """Makes sure two classes aren't booked in the same room at the same time.
     If they were, My classes would send two classes to one room and one of them is wrong.
     Only classes with a full schedule (days, start and end) can be checked.
@@ -113,7 +118,7 @@ def check_room_conflicts(rows):
     Returns: a list of errors, one for each pair of classes that overlap
     """
     timed = [row for row in rows if row.get("MeetingDays") and row.get("StartTime") and row.get("EndTime")]
-    errors = []
+    errors: list[str] = []
     for i, first in enumerate(timed):
         for second in timed[i + 1:]:
             same_day = set(first["MeetingDays"]) & set(second["MeetingDays"])
@@ -124,14 +129,14 @@ def check_room_conflicts(rows):
     return errors
 
 
-def check_duplicate_ids(file_name, rows):
+def check_duplicate_ids(file_name: str, rows: list[Row]) -> list[str]:
     """Makes sure no two rows in a file have the same ID.
     Unreal uses the Name as the row name in a DataTable, so it has to be unique.
     Params: file_name - which file the rows are from, rows - the rows to check
     Returns: a list of errors (empty if everything is fine)
     """
-    errors = []
-    seen = set()
+    errors: list[str] = []
+    seen: set[Any] = set()
     for row in rows:
         row_id = row.get("Name")
         if row_id in seen:
@@ -140,7 +145,7 @@ def check_duplicate_ids(file_name, rows):
     return errors
 
 
-def check_references(data):
+def check_references(data: dict[str, list[Row]]) -> list[str]:
     """Makes sure every room or department a row points to actually exists.
     Every search ends up at a room, so a bad reference would be a search
     result that leads nowhere.
@@ -159,7 +164,7 @@ def check_references(data):
         ("departments.json", "OfficeRoomId", room_ids),
     ]
 
-    errors = []
+    errors: list[str] = []
     for file_name, field, valid_ids in references:
         for row in data[file_name]:
             value = row.get(field)
@@ -169,13 +174,13 @@ def check_references(data):
     return errors
 
 
-def validate(folder):
+def validate(folder: str | os.PathLike[str]) -> list[str]:
     """Runs all the checks on the data folder.
     Params: folder - the folder with the JSON files
     Returns: a list of every error found (empty if the data is good)
     """
-    errors = []
-    data = {}
+    errors: list[str] = []
+    data: dict[str, list[Row]] = {}
 
     for file_name in REQUIRED_FIELDS:
         rows = load_file(folder, file_name)
@@ -213,10 +218,11 @@ def validate(folder):
     return errors
 
 
-def check_bindings(rows, room_ids):
+def check_bindings(rows: Any, room_ids: set[Any]) -> list[str]:
     if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
         return ["room_bindings.json: expected a list of objects"]
-    errors, keys = [], set()
+    errors: list[str] = []
+    keys: set[tuple[str, str]] = set()
     for row in rows:
         room_id, map_path, location = row.get("RoomId"), row.get("Map"), row.get("Location")
         if not isinstance(room_id, str) or room_id not in room_ids or not isinstance(map_path, str) or not map_path.startswith("/Game/"):
@@ -231,12 +237,12 @@ def check_bindings(rows, room_ids):
     return errors
 
 
-def is_grid_cell(values):
+def is_grid_cell(values: list[Any]) -> bool:
     """Check the two integral grid coordinates accepted by the Navigator."""
     return all(type(value) is int and abs(value) <= 10000 for value in values)
 
 
-def check_walking_graph(graph, room_ids):
+def check_walking_graph(graph: Any, room_ids: set[Any]) -> list[str]:
     """Check that the generated graph connects real first-floor destinations."""
     prefix = "first_floor_routes.json:"
     if not isinstance(graph, dict):
@@ -263,7 +269,7 @@ def check_walking_graph(graph, room_ids):
                 or any(type(value) is not int or abs(value) > 1_000_000 for value in point)):
             return [f"{prefix} invalid landmark {label!r}"]
 
-    nodes = {}
+    nodes: dict[tuple[int, int], tuple[float, int]] = {}
     for index, row in enumerate(rows, start=1):
         if not isinstance(row, list) or len(row) != 4 or not is_grid_cell(row[:2]):
             return [f"{prefix} invalid grid coordinates in node {index}"]
@@ -279,7 +285,7 @@ def check_walking_graph(graph, room_ids):
     seating_cells = graph.get("SeatingCells", [])
     if not isinstance(seating_cells, list):
         return [f"{prefix} SeatingCells must be an array"]
-    seen_seating_cells = set()
+    seen_seating_cells: set[tuple[int, ...]] = set()
     for cell in seating_cells:
         if not isinstance(cell, list) or not is_grid_cell(cell) or tuple(cell) not in nodes:
             return [f"{prefix} seating cell {cell!r} does not point to a walking node"]
@@ -327,7 +333,7 @@ def check_walking_graph(graph, room_ids):
     return []
 
 
-def main():
+def main() -> None:
     folder = DATA_FOLDER
     if len(sys.argv) > 1:
         folder = sys.argv[1]
