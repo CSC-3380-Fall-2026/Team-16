@@ -26,9 +26,15 @@ bool FPFTDirectoryTest::RunTest(const FString& Parameters)
     UPFTDirectory* Directory = NewObject<UPFTDirectory>(GameInstance);
     TestTrue(TEXT("Load valid data"), Directory->LoadDirectory(Folder));
     TestEqual(TEXT("Course search ignores case and outer spaces"), Directory->Search(TEXT(" csc 3380 ")).Num(), 1);
+    TestEqual(TEXT("Course search works without the space"), Directory->Search(TEXT("csc3380")).Num(), 1);
+    TestEqual(TEXT("Room search works with a space in the ID"), Directory->Search(TEXT("pft 1200")).Num(), 1);
     const auto Results = Directory->Search(TEXT("Design"));
     TestEqual(TEXT("Title search"), Results.Num(), 1);
-    if (!Results.IsEmpty()) TestEqual(TEXT("Course resolves to room"), Results[0].RoomId, FString(TEXT("PFT_1200")));
+    if (!Results.IsEmpty())
+    {
+        TestEqual(TEXT("Course resolves to room"), Results[0].RoomId, FString(TEXT("PFT_1200")));
+        TestEqual(TEXT("Title search keeps the course identity"), Results[0].CourseId, FString(TEXT("CSC_3380")));
+    }
     TestEqual(TEXT("Room search"), Directory->Search(TEXT("1200")).Num(), 1);
     TestEqual(TEXT("Empty search"), Directory->Search(TEXT("  ")).Num(), 0);
     TestEqual(TEXT("Missing search"), Directory->Search(TEXT("missing")).Num(), 0);
@@ -128,6 +134,20 @@ bool FPFTBrowseTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Unknown floor is empty"), Directory->BrowseRooms(TEXT(""), 2).Num(), 0);
     TestEqual(TEXT("Negative floor is empty"), Directory->BrowseRooms(TEXT(""), -1).Num(), 0);
     TestEqual(TEXT("Original empty search behavior preserved"), Directory->Search(TEXT("")).Num(), 0);
+    Course.Instructor = TEXT("Test Professor");
+    Course.MeetingDays = TEXT("MWF");
+    Course.StartTime = TEXT("10:30");
+    Directory->Courses.Add(Course);
+    const auto ClassMatches = Directory->FindClasses(TEXT(""), TEXT(" professor "), TEXT('W'), TEXT("10:30"), 1);
+    TestEqual(TEXT("Instructor, day, time and floor combine"), ClassMatches.Num(), 1);
+    if (!ClassMatches.IsEmpty())
+    {
+        TestEqual(TEXT("A class result resolves to the classroom"), ClassMatches[0].RoomId, Downstairs.Name);
+        TestTrue(TEXT("The result shows the meeting details"), ClassMatches[0].Label.Contains(TEXT("Wed/Fri 10:30 AM")));
+    }
+    TestEqual(TEXT("Wrong day returns no class"), Directory->FindClasses(TEXT(""), TEXT("professor"), TEXT('T'), TEXT("10:30"), 1).Num(), 0);
+    TestEqual(TEXT("Wrong start time returns no class"), Directory->FindClasses(TEXT(""), TEXT("professor"), TEXT('W'), TEXT("09:30"), 1).Num(), 0);
+    TestEqual(TEXT("Wrong floor returns no class"), Directory->FindClasses(TEXT(""), TEXT("professor"), TEXT('W'), TEXT("10:30"), 3).Num(), 0);
     return true;
 }
 #endif

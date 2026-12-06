@@ -7,6 +7,76 @@
 
 namespace
 {
+    bool IsStartTimeValid(const FString& Time)
+    {
+        if (Time.Len() != 5 || Time[2] != TEXT(':')) return false;
+        for (int32 Index : {0, 1, 3, 4})
+        {
+            if (Time[Index] < TEXT('0') || Time[Index] > TEXT('9')) return false;
+        }
+        return FCString::Atoi(*Time) < 24 && FCString::Atoi(*Time.Mid(3)) < 60;
+    }
+
+    bool IsMeetingPatternValid(const FString& Pattern)
+    {
+        if (Pattern.IsEmpty()) return false;
+        int32 PreviousDay = INDEX_NONE;
+        const FString Week = TEXT("MTWRFSU");
+        for (TCHAR Day : Pattern)
+        {
+            int32 DayIndex;
+            if (!Week.FindChar(Day, DayIndex) || DayIndex <= PreviousDay) return false;
+            PreviousDay = DayIndex;
+        }
+        return true;
+    }
+
+    bool ReadCourseSchedule(const FJsonObject& Object, FPFTCourse& Course)
+    {
+        if (!Object.HasField(TEXT("Instructor")) && !Object.HasField(TEXT("MeetingDays")) && !Object.HasField(TEXT("StartTime"))
+            && !Object.HasField(TEXT("EndTime"))) return true;
+        // EndTime is optional, but if it's there it has to be a real time after the class starts
+        if (Object.HasField(TEXT("EndTime")))
+        {
+            if (!Object.HasTypedField<EJson::String>(TEXT("EndTime")) || !Object.TryGetStringField(TEXT("EndTime"), Course.EndTime)
+                || !IsStartTimeValid(Course.EndTime)) return false;
+        }
+        return Object.HasTypedField<EJson::String>(TEXT("Instructor"))
+            && Object.HasTypedField<EJson::String>(TEXT("MeetingDays"))
+            && Object.HasTypedField<EJson::String>(TEXT("StartTime"))
+            && Object.TryGetStringField(TEXT("Instructor"), Course.Instructor)
+            && Object.TryGetStringField(TEXT("MeetingDays"), Course.MeetingDays)
+            && Object.TryGetStringField(TEXT("StartTime"), Course.StartTime)
+            && !Course.Instructor.IsEmpty() && Course.Instructor == Course.Instructor.TrimStartAndEnd()
+            && IsMeetingPatternValid(Course.MeetingDays) && IsStartTimeValid(Course.StartTime)
+            && (Course.EndTime.IsEmpty() || Course.EndTime > Course.StartTime);
+    }
+
+    // Checks a room or course ID against what was typed, ignoring spaces, dashes and underscores.
+    // Students type codes in different ways, so "csc1350", "CSC-1350" and "pft 1200" should all work
+    // Params: Id - the ID to check (like CSC_1350 or PFT_1200), Text - the trimmed search text
+    // Returns: true if the ID contains the typed text once the separators are removed
+    bool MatchesId(const FString& Id, const FString& Text)
+    {
+        const auto Squash = [](const FString& Value)
+        {
+            return Value.Replace(TEXT(" "), TEXT("")).Replace(TEXT("-"), TEXT("")).Replace(TEXT("_"), TEXT(""));
+        };
+        const FString Typed = Squash(Text);
+        return !Typed.IsEmpty() && Squash(Id).Contains(Typed);
+    }
+
+    bool MatchesCourse(const FPFTCourse& Course, const FString& Text)
+    {
+        return Text.IsEmpty() || Course.CourseCode.Contains(Text) || Course.CourseTitle.Contains(Text) || MatchesId(Course.Name, Text);
+    }
+
+    FString FormatTime(const FString& Time)
+    {
+        const int32 Hour = FCString::Atoi(*Time);
+        return FString::Printf(TEXT("%d:%s %s"), (Hour + 11) % 12 + 1, *Time.Mid(3), Hour < 12 ? TEXT("AM") : TEXT("PM"));
+    }
+
     template<typename Row>
     bool ReadRows(const FString& Path, const TArray<FString>& Fields, TArray<Row>& Rows, FString& Error)
     {
@@ -49,6 +119,14 @@ namespace
                 Error = TEXT("Invalid row in ") + Path;
                 return false;
             }
+            if constexpr (std::is_same_v<Row, FPFTCourse>)
+            {
+                if (!ReadCourseSchedule(*Object, Entry))
+                {
+                    Error = TEXT("Invalid instructor or meeting schedule in ") + Path;
+                    return false;
+                }
+            }
             Rows.Add(Entry);
         }
         return true;
@@ -63,6 +141,36 @@ namespace
         const FString Code = Department.Name.Replace(TEXT("DEPT_"), TEXT(""));
         return Department.DisplayName.Contains(Text) || Code.Equals(Text, ESearchCase::IgnoreCase);
     }
+}
+
+FString FPFTCourse::GetStartTimeLabel() const
+{
+    return StartTime.IsEmpty() ? FString() : FormatTime(StartTime);
+}
+
+FString FPFTCourse::GetEndTimeLabel() const
+{
+    return EndTime.IsEmpty() ? FString() : FormatTime(EndTime);
+}
+
+FString FPFTCourse::GetTimeRangeLabel() const
+{
+    if (StartTime.IsEmpty()) return FString();
+    return EndTime.IsEmpty() ? GetStartTimeLabel() : GetStartTimeLabel() + TEXT(" - ") + FormatTime(EndTime);
+}
+
+FString FPFTCourse::GetScheduleLabel() const
+{
+    if (StartTime.IsEmpty()) return FString();
+    const FString Week = TEXT("MTWRFSU");
+    const TCHAR* DayNames[] = {TEXT("Mon"), TEXT("Tue"), TEXT("Wed"), TEXT("Thu"), TEXT("Fri"), TEXT("Sat"), TEXT("Sun")};
+    TArray<FString> Days;
+    for (TCHAR Day : MeetingDays)
+    {
+        int32 Index;
+        if (Week.FindChar(Day, Index)) Days.Add(DayNames[Index]);
+    }
+    return Instructor + TEXT(" · ") + FString::Join(Days, TEXT("/")) + TEXT(" ") + GetTimeRangeLabel();
 }
 
 void UPFTDirectory::Initialize(FSubsystemCollectionBase& Collection)
@@ -144,6 +252,11 @@ const FPFTRoom* UPFTDirectory::FindRoom(const FString& RoomId) const
 //         Empty if the room isn't in rooms.json
 FString UPFTDirectory::GetRoomDetails(const FString& RoomId) const
 {
+    return GetRoomDetailsForSelection(RoomId, FString());
+}
+
+FString UPFTDirectory::GetRoomDetailsForSelection(const FString& RoomId, const FString& CourseId) const
+{
     const FPFTRoom* Room = FindRoom(RoomId);
     if (!Room) return FString();
     FString Details = Room->DisplayName + TEXT("\n") + Room->RoomType + TEXT(" | Floor ") + FString::FromInt(Room->Floor);
@@ -157,7 +270,9 @@ FString UPFTDirectory::GetRoomDetails(const FString& RoomId) const
     }
     for (const auto& Course : Courses)
     {
-        if (Course.RoomId == RoomId) Details += TEXT("\nClass here: ") + Course.CourseCode + TEXT(" - ") + Course.CourseTitle;
+        if (Course.RoomId != RoomId || (!CourseId.IsEmpty() && Course.Name != CourseId)) continue;
+        Details += TEXT("\nClass here: ") + Course.CourseCode + TEXT(" - ") + Course.CourseTitle;
+        if (CourseId.IsEmpty() && !Course.StartTime.IsEmpty()) Details += TEXT("\n") + Course.GetScheduleLabel();
     }
     return Details;
 }
@@ -169,13 +284,15 @@ TArray<FPFTSearchResult> UPFTDirectory::Search(const FString& Query) const
     if (Text.IsEmpty()) return Results;
     for (const auto& Room : Rooms)
     {
-        if (Room.Name.Contains(Text) || Room.RoomNumber.Contains(Text) || Room.DisplayName.Contains(Text))
+        if (MatchesId(Room.Name, Text) || Room.RoomNumber.Contains(Text) || Room.DisplayName.Contains(Text))
             Results.Add({ Room.Name, Room.DisplayName });
     }
     for (const auto& Course : Courses)
     {
-        if (Course.CourseCode.Contains(Text) || Course.CourseTitle.Contains(Text) || Course.Name.Contains(Text))
-            Results.Add({ Course.RoomId, Course.CourseCode + TEXT(" - ") + Course.CourseTitle });
+        if (MatchesCourse(Course, Text))
+        {
+            Results.Add({ Course.RoomId, Course.CourseCode + TEXT(" - ") + Course.CourseTitle, Course.Name });
+        }
     }
     // Departments match on their full name or their short code. The first result is the department office,
     // then everyone in that department so you can find a professor without knowing their name
@@ -224,4 +341,62 @@ TArray<FPFTSearchResult> UPFTDirectory::BrowseRooms(const FString& Query, int32 
         return First->RoomNumber < Second->RoomNumber;
     });
     return Results;
+}
+
+TArray<FPFTSearchResult> UPFTDirectory::FindClasses(const FString& Query, const FString& Instructor, TCHAR Day, const FString& StartTime, int32 Floor) const
+{
+    TArray<FPFTSearchResult> Results;
+    const FString CourseQuery = Query.TrimStartAndEnd();
+    const FString InstructorQuery = Instructor.TrimStartAndEnd();
+    for (const auto& Course : Courses)
+    {
+        if (Course.StartTime.IsEmpty() || !MatchesCourse(Course, CourseQuery)) continue;
+        if (!InstructorQuery.IsEmpty() && !Course.Instructor.Contains(InstructorQuery)) continue;
+        if (Day != 0 && !Course.MeetingDays.Contains(FString::Chr(Day))) continue;
+        if (!StartTime.IsEmpty() && Course.StartTime != StartTime) continue;
+        const auto* Room = FindRoom(Course.RoomId);
+        if (!Room || (Floor > 0 && Room->Floor != Floor)) continue;
+        const FString Label = Course.CourseCode + TEXT(" · ") + Room->DisplayName + TEXT("\n") + Course.GetScheduleLabel();
+        Results.Add({ Course.RoomId, Label, Course.Name });
+    }
+    return Results;
+}
+
+const FPFTCourse* UPFTDirectory::FindCourse(const FString& CourseId) const
+{
+    return Courses.FindByPredicate([&](const FPFTCourse& Course) { return Course.Name == CourseId; });
+}
+
+TArray<const FPFTCourse*> UPFTDirectory::GetClassesForDay(const TArray<FString>& CourseIds, TCHAR Day) const
+{
+    TArray<const FPFTCourse*> DayClasses;
+    for (const FString& CourseId : CourseIds)
+    {
+        // A saved ID can point at a course we took out of the data later, so those just get skipped.
+        // Classes with no time can't be put in order, so they're skipped too
+        const auto* Course = FindCourse(CourseId);
+        if (!Course || Course->StartTime.IsEmpty() || !Course->MeetingDays.Contains(FString::Chr(Day), ESearchCase::CaseSensitive)) continue;
+        DayClasses.AddUnique(Course);
+    }
+    // "HH:MM" strings sort the same way the times do
+    DayClasses.StableSort([](const FPFTCourse& A, const FPFTCourse& B) { return A.StartTime < B.StartTime; });
+    return DayClasses;
+}
+
+int32 UPFTDirectory::FindCurrentOrNextClass(const TArray<const FPFTCourse*>& DayClasses, const FString& Now)
+{
+    for (int32 Index = 0; Index < DayClasses.Num(); ++Index)
+    {
+        const auto* Course = DayClasses[Index];
+        // Without an end time we can only say a class is coming up, not that it's still going
+        const bool bStillGoing = !Course->EndTime.IsEmpty() && Now < Course->EndTime;
+        if (Now <= Course->StartTime || bStillGoing) return Index;
+    }
+    return INDEX_NONE;
+}
+
+TCHAR UPFTDirectory::GetDayCode(const FDateTime& Time)
+{
+    // EDayOfWeek goes Monday to Sunday, which is the same order as MTWRFSU
+    return TEXT("MTWRFSU")[static_cast<int32>(Time.GetDayOfWeek())];
 }

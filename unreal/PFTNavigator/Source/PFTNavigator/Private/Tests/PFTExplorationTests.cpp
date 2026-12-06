@@ -7,6 +7,7 @@
 #include "Components/EditableTextBox.h"
 #include "Components/InputComponent.h"
 #include "Components/ScrollBox.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
@@ -62,6 +63,7 @@ bool FPFTExplorationTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Original cursor restored"), Player->bShowMouseCursor);
     auto* Marker = World->SpawnActor<APFTRoomMarker>(FVector(200, 300, 400), FRotator::ZeroRotator);
     Marker->RoomId = TEXT("PFT_1200");
+    Marker->ViewOffset = FVector(-180, 120, 45);
     auto* Panel = CreateWidget<UPFTNavigatorWidget>(Player, UPFTNavigatorWidget::StaticClass());
     Panel->TakeWidget();
     auto* FloorFilter = Cast<UComboBoxString>(Panel->WidgetTree->FindWidget(TEXT("FloorFilter")));
@@ -99,24 +101,36 @@ bool FPFTExplorationTest::RunTest(const FString& Parameters)
     }
     TestEqual(TEXT("Course search produces one button"), ResultCount, 1);
     TestTrue(TEXT("Click selects course destination"), World->GetSubsystem<UPFTDestinations>()->ActiveMarker == Marker);
+    TestFalse(TEXT("Selecting a room shows its marker"), Marker->IsHidden());
+    const auto* MarkerMesh = CastChecked<UStaticMeshComponent>(Marker->GetRootComponent());
+    TestNull(TEXT("The selected marker has no default mesh"), MarkerMesh->GetStaticMesh());
+    TestTrue(TEXT("The selected marker mesh stays hidden"), MarkerMesh->bHiddenInGame);
     TestTrue(TEXT("Selected details show floor"), Details->GetText().ToString().Contains(TEXT("Floor 1")));
     TestTrue(TEXT("Selected details show course"), Details->GetText().ToString().Contains(TEXT("CSC 1350")));
     TestTrue(TEXT("Bound room enables view"), ViewButton->GetIsEnabled());
-    if (!TestTrue(TEXT("View selected room"), Exploration->ViewRoom()))
+    if (!TestTrue(TEXT("Preview room"), Exploration->ViewRoom()))
     {
         AddError(Exploration->Error);
         Cleanup();
         return false;
     }
-    TestTrue(TEXT("Camera moves near destination"), FVector::Dist(Exploration->ExplorePawn->GetActorLocation(), Marker->GetActorLocation()) < 800);
+    TestEqual(TEXT("Camera uses the room preview offset"), Exploration->ExplorePawn->GetActorLocation(), Marker->GetActorLocation() + Marker->ViewOffset);
     TestTrue(TEXT("Room view opens mouse controls"), Exploration->bCursorShown);
+    TestTrue(TEXT("The marker is hidden during the preview"), Marker->IsHidden());
+    TestTrue(TEXT("The room stays selected during the preview"), World->GetSubsystem<UPFTDestinations>()->ActiveMarker == Marker);
+    Exploration->ExplorePawn->ToggleMouse();
+    TestFalse(TEXT("Resuming flight shows the marker"), Marker->IsHidden());
+    TestTrue(TEXT("The room can be previewed again"), Exploration->ViewRoom());
     TestTrue(TEXT("Return after room view"), Exploration->EndExplore());
+    TestFalse(TEXT("Returning shows the marker"), Marker->IsHidden());
     ClearButton->OnClicked.Broadcast();
     TestNull(TEXT("Clear removes active marker"), World->GetSubsystem<UPFTDestinations>()->ActiveMarker.Get());
     TestTrue(TEXT("Clear hides previous marker"), Marker->IsHidden());
     TestFalse(TEXT("Clear disables room view"), ViewButton->GetIsEnabled());
     Panel->ChooseRoom(TEXT("PFT_3307"));
-    TestTrue(TEXT("Unbound room still shows details"), Details->GetText().ToString().Contains(TEXT("3307")));
+    const auto* SelectedRoom = CastChecked<UTextBlock>(Panel->WidgetTree->FindWidget(TEXT("SelectedRoomLabel")));
+    TestTrue(TEXT("Unbound room still shows its number"), SelectedRoom->GetText().ToString().Contains(TEXT("3307")));
+    TestTrue(TEXT("Unbound room still shows details"), Details->GetText().ToString().Contains(TEXT("Floor 3")));
     TestFalse(TEXT("Unbound room cannot move camera"), ViewButton->GetIsEnabled());
     TestTrue(TEXT("Unbound room can be cleared"), ClearButton->GetIsEnabled());
     FloorFilter->SetSelectedOption(TEXT("3"));
