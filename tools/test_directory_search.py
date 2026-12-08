@@ -58,7 +58,7 @@ class TestDirectorySearch(unittest.TestCase):
         self.assertEqual(search("nothing like this", self.folder), [])
 
     def test_search_with_special_characters(self):
-        self.assterEqual(search("!!!", self.folder), [])
+        self.assertEqual(search("!!!", self.folder), [])
         self.assertEqual(search("@@@", self.folder), [])
 
     def test_missing_file(self):
