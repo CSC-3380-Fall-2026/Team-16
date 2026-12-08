@@ -61,7 +61,7 @@ class TestDirectorySearch(unittest.TestCase):
         os.remove(os.path.join(self.folder, "faculty.json"))
         self.assertEqual(search("1200", self.folder), [])
 
-       def test_main_without_search_term(self):
+    def test_main_without_search_term(self):
         import sys
         from unittest.mock import patch
         from io import StringIO
