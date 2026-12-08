@@ -61,6 +61,12 @@ class TestDirectorySearch(unittest.TestCase):
         os.remove(os.path.join(self.folder, "faculty.json"))
         self.assertEqual(search("1200", self.folder), [])
 
+    def test_missing_room_field(self):
+        self.data["rooms.json"][0].pop("DisplayName")
+        self.write_files()
+
+        with self.assertRaises(KeyError):
+            search("1200", self.folder)
 
 if __name__ == "__main__":
     unittest.main()
