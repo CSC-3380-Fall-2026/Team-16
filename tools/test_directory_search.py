@@ -61,6 +61,58 @@ class TestDirectorySearch(unittest.TestCase):
         os.remove(os.path.join(self.folder, "faculty.json"))
         self.assertEqual(search("1200", self.folder), [])
 
+       def test_main_without_search_term(self):
+        import sys
+        from unittest.mock import patch
+        from io import StringIO
+        from directory_search import main
+
+        output = StringIO()
+        with patch.object(sys, "argv", ["directory_search.py"]), \
+             patch("sys.stdout", output):
+            self.assertEqual(main(), 1)
+
+        self.assertIn("Usage:", output.getvalue())
+
+    def test_main_with_no_results(self):
+        import sys
+        from unittest.mock import patch
+        from io import StringIO
+        from directory_search import main
+
+        output = StringIO()
+        with patch.object(sys, "argv", ["directory_search.py", "notfound"]), \
+             patch("sys.stdout", output), \
+             patch("directory_search.load_file", side_effect=[
+                 self.data["rooms.json"],
+                 self.data["courses.json"],
+                 self.data["faculty.json"],
+                 self.data["departments.json"]
+             ]):
+            self.assertEqual(main(), 0)
+
+        self.assertIn("Nothing found", output.getvalue())
+
+    def test_main_with_results(self):
+        import sys
+        from unittest.mock import patch
+        from io import StringIO
+        from directory_search import main
+
+        output = StringIO()
+        with patch.object(sys, "argv", ["directory_search.py", "pft1200"]), \
+             patch("sys.stdout", output), \
+             patch("directory_search.load_file", side_effect=[
+                 self.data["rooms.json"],
+                 self.data["courses.json"],
+                 self.data["faculty.json"],
+                 self.data["departments.json"]
+             ]):
+            self.assertEqual(main(), 0)
+
+        self.assertIn("PFT 1200", output.getvalue())
+        self.assertIn("1 result(s)", output.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
