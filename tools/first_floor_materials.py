@@ -1,5 +1,9 @@
 """Restore missing surfaces with materials already used in the building."""
 
+# Prevents type hint from running as code
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator
 import unreal
 
 
@@ -11,7 +15,7 @@ REVIT = f"{MESHES}/RevitBuildoutModels"
 COUCHES = f"{MESHES}/Shared/Furniture/DeanSuiteFurniture/CommonAreaCouch"
 UPPER_FLOOR_CARPET = f"{SHARED}/Flooring/MI_GrayCarpet_Dark_2_WS"
 
-MATERIALS = {
+MATERIALS: dict[str, dict[int, str]] = {
     f"{MESHES}/Shared/Furniture/SM_SecondFloor_CommonArea_Table": {
         1: f"{SHARED}/Metals/MI_GrayGlossy",
     },
@@ -63,7 +67,7 @@ MATERIALS = {
 }
 
 
-def fallback_material_slots(actors):
+def fallback_material_slots(actors: Iterable[unreal.Actor]) -> Iterator[tuple[unreal.StaticMeshComponent, str, int, unreal.MaterialInterface | None]]:
     """Yield the component, mesh path, index, and material for each fallback slot."""
     components = (
         component for actor in actors
@@ -80,7 +84,7 @@ def fallback_material_slots(actors):
                 yield component, path, index, material
 
 
-def replacement_material(mesh_path, index):
+def replacement_material(mesh_path: str, index: int) -> str | None:
     """Return the matching building material for a known mesh slot."""
     if index == 0 and mesh_path.startswith(f"{MESHES}/Foundation/SM_Slab"):
         return f"{SHARED}/Cement/MI_Concrete"
@@ -89,14 +93,14 @@ def replacement_material(mesh_path, index):
     return MATERIALS.get(mesh_path, {}).get(index)
 
 
-def restore_surface_materials(actors):
+def restore_surface_materials(actors: Iterable[unreal.Actor]) -> int:
     """Fill known fallback slots on map components and return the repair count."""
-    slots = []
+    slots: list[tuple[unreal.StaticMeshComponent, int, str]] = []
     for component, mesh_path, index, _ in fallback_material_slots(actors):
         replacement = replacement_material(mesh_path, index)
         if replacement:
             slots.append((component, index, replacement))
-    materials = {}
+    materials: dict[str, unreal.MaterialInterface] = {}
     for path in sorted({path for _, _, path in slots}):
         material = unreal.load_asset(path)
         if not isinstance(material, unreal.MaterialInterface):
