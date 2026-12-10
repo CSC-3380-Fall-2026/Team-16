@@ -53,6 +53,12 @@ class TestDirectorySearch(unittest.TestCase):
         self.assertEqual(search("test department", self.folder),
                          [("Department", "Test Department - Department Office", "PFT_3325")])
 
+    def test_result_fields(self):
+        # Results have names for each part, so you don't have to remember the order
+        result = search("pft1200", self.folder)[0]
+        self.assertEqual((result.kind, result.label, result.room_id), ("Room", "PFT 1200", "PFT_1200"))
+        self.assertEqual(str(result), "Room       PFT 1200  ->  PFT_1200")
+
     def test_blank_and_no_match(self):
         self.assertEqual(search("   ", self.folder), [])
         self.assertEqual(search("nothing like this", self.folder), [])
