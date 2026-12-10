@@ -4,6 +4,10 @@ Intermediate/
 Saved/
 DerivedDataCache/
 
+# Digital Twin Unreal Files can't be committed to GitHub
+*.uasset
+*.umap
+
 # IDE files
 .vs/
 .vscode/

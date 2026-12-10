@@ -16,18 +16,18 @@ from department_rooms import get_department_room_ids
 
 class TestDepartmentRooms(unittest.TestCase):
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.folder = tempfile.mkdtemp()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         shutil.rmtree(self.folder)
 
-    def write_courses(self, courses):
+    def write_courses(self, courses: list[dict[str, str]]) -> None:
         """Writes the given courses into the temp folder as courses.json."""
         with open(os.path.join(self.folder, "courses.json"), "w") as file:
             json.dump(courses, file)
 
-    def test_finds_department_rooms(self):
+    def test_finds_department_rooms(self) -> None:
         self.write_courses([
             {"Name": "CSC_3380", "DepartmentId": "DEPT_CSE", "RoomId": "PFT_1200"},
             {"Name": "CSC_1351", "DepartmentId": "DEPT_CSE", "RoomId": "PFT_1240"},
@@ -35,7 +35,7 @@ class TestDepartmentRooms(unittest.TestCase):
         ])
         self.assertEqual(get_department_room_ids("DEPT_CSE", self.folder), ["PFT_1200", "PFT_1240"])
 
-    def test_room_only_listed_once(self):
+    def test_room_only_listed_once(self) -> None:
         # Two courses in the same room should still only highlight it once
         self.write_courses([
             {"Name": "CSC_3380", "DepartmentId": "DEPT_CSE", "RoomId": "PFT_1200"},
@@ -43,11 +43,11 @@ class TestDepartmentRooms(unittest.TestCase):
         ])
         self.assertEqual(get_department_room_ids("DEPT_CSE", self.folder), ["PFT_1200"])
 
-    def test_unknown_department(self):
+    def test_unknown_department(self) -> None:
         self.write_courses([{"Name": "CSC_3380", "DepartmentId": "DEPT_CSE", "RoomId": "PFT_1200"}])
         self.assertEqual(get_department_room_ids("DEPT_NOPE", self.folder), [])
 
-    def test_course_with_no_room(self):
+    def test_course_with_no_room(self) -> None:
         # A course missing its RoomId shouldn't end up as None in the list
         self.write_courses([
             {"Name": "CSC_3380", "DepartmentId": "DEPT_CSE"},
@@ -55,11 +55,11 @@ class TestDepartmentRooms(unittest.TestCase):
         ])
         self.assertEqual(get_department_room_ids("DEPT_CSE", self.folder), ["PFT_1240"])
 
-    def test_missing_courses_file(self):
+    def test_missing_courses_file(self) -> None:
         # Nothing written to the folder, so there's no courses.json to load
         self.assertEqual(get_department_room_ids("DEPT_CSE", self.folder), [])
 
-    def test_includes_offices(self):
+    def test_includes_offices(self) -> None:
         # The department office and faculty offices are department rooms too, not just classrooms
         self.write_courses([{"Name": "CSC_3380", "DepartmentId": "DEPT_CSE", "RoomId": "PFT_1200"}])
         files = {

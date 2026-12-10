@@ -40,8 +40,15 @@ class TestDirectorySearch(unittest.TestCase):
         # "pft1200" should find PFT 1200 just like the panel does
         self.assertEqual(search("pft1200", self.folder), [("Room", "PFT 1200", "PFT_1200")])
 
+
     def test_search_with_extra_whitespace(self):
         self.assertEqual(search(" pft1200 ", self.folder), [("Room", "PFT 1200", "PFT_1200")])
+
+    def test_search_is_case_insensitive(self):
+        self.assertEqual(
+            search("PFT1200", self.folder),
+            [("Room", "PFT 1200", "PFT_1200")]
+        )
 
     def test_class_by_title_shows_time(self):
         results = search("object-oriented", self.folder)
@@ -60,9 +67,73 @@ class TestDirectorySearch(unittest.TestCase):
         self.assertEqual(search("   ", self.folder), [])
         self.assertEqual(search("nothing like this", self.folder), [])
 
+    def test_search_with_special_characters(self):
+        self.assertEqual(search("!!!", self.folder), [])
+        self.assertEqual(search("@@@", self.folder), [])
+
     def test_missing_file(self):
         os.remove(os.path.join(self.folder, "faculty.json"))
         self.assertEqual(search("1200", self.folder), [])
+
+    def test_main_without_search_term(self):
+        import sys
+        from unittest.mock import patch
+        from io import StringIO
+        from directory_search import main
+
+        output = StringIO()
+        with patch.object(sys, "argv", ["directory_search.py"]), \
+             patch("sys.stdout", output):
+            self.assertEqual(main(), 1)
+
+        self.assertIn("Usage:", output.getvalue())
+
+    def test_main_with_no_results(self):
+        import sys
+        from unittest.mock import patch
+        from io import StringIO
+        from directory_search import main
+
+        output = StringIO()
+        with patch.object(sys, "argv", ["directory_search.py", "notfound"]), \
+             patch("sys.stdout", output), \
+             patch("directory_search.load_file", side_effect=[
+                 self.data["rooms.json"],
+                 self.data["courses.json"],
+                 self.data["faculty.json"],
+                 self.data["departments.json"]
+             ]):
+            self.assertEqual(main(), 0)
+
+        self.assertIn("Nothing found", output.getvalue())
+
+    def test_main_with_results(self):
+        import sys
+        from unittest.mock import patch
+        from io import StringIO
+        from directory_search import main
+
+        output = StringIO()
+        with patch.object(sys, "argv", ["directory_search.py", "pft1200"]), \
+             patch("sys.stdout", output), \
+             patch("directory_search.load_file", side_effect=[
+                 self.data["rooms.json"],
+                 self.data["courses.json"],
+                 self.data["faculty.json"],
+                 self.data["departments.json"]
+             ]):
+            self.assertEqual(main(), 0)
+
+        self.assertIn("PFT 1200", output.getvalue())
+        self.assertIn("1 result(s)", output.getvalue())
+
+
+    def test_missing_room_field(self):
+        self.data["rooms.json"][0].pop("DisplayName")
+        self.write_files()
+
+        with self.assertRaises(KeyError):
+            search("1200", self.folder)
 
 
 if __name__ == "__main__":
