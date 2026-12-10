@@ -30,10 +30,33 @@ We used the official PFT first-floor plan to map out the classrooms and outline 
 
 ## Palette
 
-- **LSU Purple (`#461D7C`):** Controls, outlines, and headings.
-- **LSU Gold (`#FDD023`):** Selected rooms and the Selected tag only.
-- **Lavender (`#B9A4DA`):** Department highlights.
-- **Ink (`#1C1526`):** Text.
+The Navigator's colors live in `unreal/PFTNavigator/Source/PFTNavigator/Private/PFTPalette.h`, so the panel, room marker, and walking map always match.
+
+### Main colors
+
+- **LSU Purple (`#461D7C`):** Control buttons (with white text), the panel heading, the destination caption in the directions, the walking route line, and the edge of the destination diamond.
+- **LSU Gold (`#FDD023`):** Things you've picked or should do next: the selected search result and its Selected tag, the Walk there button, the next class in My classes, the room marker label, and the center of the destination diamond.
+- **Ink (`#1C1526`):** Text, including text on gold.
+- **Marker Blue (`#1E4D8E`):** The You arrow on the walking map and its legend symbol, so you never mistake it for part of the purple route.
+
+### Panel colors
+
+- **Panel (`#FAF8FD`, slightly see-through):** Navigator panel background.
+- **Outline (`#D5CAE4`):** Panel border.
+- **Result (`#EDE7F7`):** Search results and My classes rows that aren't selected.
+- **Muted Ink (`#58496C`):** Status messages, so they read as quieter than the main text.
+
+### Walking map colors
+
+- **Map background (`#F5F3F9`):** Fills the map frame.
+- **Walkable floor (`#CEC6DE`):** Areas you can walk on.
+- **Map frame (`#9687B4`):** Outline around the map.
+
+The walking map colors are written directly in `PFTRouteMap.cpp` and `PFTRoutes.cpp`, not in `PFTPalette.h`.
+
+### Designed but not built yet
+
+- **Lavender (`#B9A4DA`):** Department highlights from the Department highlight wireframe. Searching for a department lists its office and professors, but nothing is highlighted in lavender yet.
 
 ## Wireframes
 
