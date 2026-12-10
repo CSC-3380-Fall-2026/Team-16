@@ -44,3 +44,21 @@ We used the official PFT first-floor plan to map out the classrooms and outline 
 - Department highlight
 - Color palette applied
 - Scope map
+
+## Walking Map
+
+The walking map shows up in the route preview and while you're walking a route. It's a top-down view of the first floor with the route drawn on top.
+
+- **Floor:** Walkable areas are light purple (`#CEC6DE`) on a lighter background (`#F5F3F9`), with a purple-gray frame (`#9687B4`) around the whole map.
+- **Route:** A thick LSU Purple line from where you are to the room. If you walk off the route, the line starts from the closest point on it instead of cutting across from you.
+- **Destination:** A gold diamond with a purple edge, big enough to spot without hunting for it.
+- **You:** A blue (`#1E4D8E`) arrowhead with a white outline that points the way you're facing. It's blue so it doesn't blend into the purple route.
+- **Landmark:** When the route passes a landmark (like the Zone 1200 sign), the map shows a small dot with a bold white label. The label moves so it doesn't cover the dot or the route, and only the dot shows if there's no room for the label.
+- **Legend:** Under the map it says Floor 1, ▲ You, and ◆ Destination. Each symbol is the same color as on the map.
+
+### Zoom and views
+
+- The map zooms in to fit the route with some space around it. It never zooms in too far, so even a short route shows enough of the floor to get your bearings.
+- **Full floor** zooms out to the whole floor, and **Focus route** zooms back in.
+- **Show steps** swaps the map for a written list of turns, and **Show map** switches back.
+- The view stays put while you walk and only reframes when you get a new route.
