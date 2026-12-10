@@ -57,6 +57,10 @@ class TestDirectorySearch(unittest.TestCase):
         self.assertEqual(search("   ", self.folder), [])
         self.assertEqual(search("nothing like this", self.folder), [])
 
+    def test_search_with_special_characters(self):
+        self.assertEqual(search("!!!", self.folder), [])
+        self.assertEqual(search("@@@", self.folder), [])
+
     def test_missing_file(self):
         os.remove(os.path.join(self.folder, "faculty.json"))
         self.assertEqual(search("1200", self.folder), [])
