@@ -40,6 +40,12 @@ class TestDirectorySearch(unittest.TestCase):
         # "pft1200" should find PFT 1200 just like the panel does
         self.assertEqual(search("pft1200", self.folder), [("Room", "PFT 1200", "PFT_1200")])
 
+    def test_search_is_case_insensitive(self):
+        self.assertEqual(
+            search("PFT1200", self.folder),
+            [("Room", "PFT 1200", "PFT_1200")]
+        )
+
     def test_class_by_title_shows_time(self):
         results = search("object-oriented", self.folder)
         self.assertEqual(results, [("Class", "CSC 3380 - Object-Oriented Design (TR 12:00-13:20)", "PFT_1200")])
@@ -56,6 +62,10 @@ class TestDirectorySearch(unittest.TestCase):
     def test_blank_and_no_match(self):
         self.assertEqual(search("   ", self.folder), [])
         self.assertEqual(search("nothing like this", self.folder), [])
+
+    def test_search_with_special_characters(self):
+        self.assertEqual(search("!!!", self.folder), [])
+        self.assertEqual(search("@@@", self.folder), [])
 
     def test_missing_file(self):
         os.remove(os.path.join(self.folder, "faculty.json"))
@@ -112,6 +122,14 @@ class TestDirectorySearch(unittest.TestCase):
 
         self.assertIn("PFT 1200", output.getvalue())
         self.assertIn("1 result(s)", output.getvalue())
+
+
+    def test_missing_room_field(self):
+        self.data["rooms.json"][0].pop("DisplayName")
+        self.write_files()
+
+        with self.assertRaises(KeyError):
+            search("1200", self.folder)
 
 
 if __name__ == "__main__":
