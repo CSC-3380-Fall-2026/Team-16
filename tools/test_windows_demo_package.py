@@ -62,6 +62,9 @@ def stage_fixture(archive, case, *arguments):
         }))
 
 
+def squashed(text: str) -> str:
+    """PowerShell wraps long errors to the window width, so compare them without any whitespace."""
+    return "".join(text.split())
 @unittest.skipUnless(sys.platform == "win32", "Requires the Windows packaging launcher")
 class TestWindowsDemoPackage(unittest.TestCase):
     def setUp(self):
@@ -126,7 +129,7 @@ class TestWindowsDemoPackage(unittest.TestCase):
         self.install()
         wrong_map = self.run_package("wrong map")
         self.assertNotEqual(wrong_map.returncode, 0)
-        self.assertIn("The walking graph is for", wrong_map.stderr)
+        self.assertIn(squashed("The walking graph is for"), squashed(wrong_map.stderr))
         self.assertFalse(self.archive.exists())
 
         graph_options = ("-WalkingGraph", str(self.graph))
@@ -146,7 +149,7 @@ class TestWindowsDemoPackage(unittest.TestCase):
 
         failed = self.run_package("bad report", *graph_options)
         self.assertNotEqual(failed.returncode, 0)
-        self.assertIn("did not confirm a successful PFTNavigator.Panel.AfterOnboarding", failed.stderr)
+        self.assertIn(squashed("did not confirm a successful PFTNavigator.Panel.AfterOnboarding"), squashed(failed.stderr))
         self.assertEqual(manifest.read_bytes(), original)
         self.assertEqual((package / "PFTDigitalTwin.exe").read_text(), "passed")
         self.assertEqual(list(self.archive.glob("Windows.pending-*")), [])
@@ -159,7 +162,7 @@ class TestWindowsDemoPackage(unittest.TestCase):
 
         cook_failure = self.run_package("cook failure", *graph_options)
         self.assertNotEqual(cook_failure.returncode, 0)
-        self.assertIn("Unreal packaging failed with exit code 7", cook_failure.stderr)
+        self.assertIn(squashed("Unreal packaging failed with exit code 7"), squashed(cook_failure.stderr))
         self.assertEqual(list(self.archive.glob("Windows.pending-*")), [])
         self.assertEqual(list(self.archive.glob("Windows.failed-*")), [diagnostics])
         self.assertEqual(manifest.read_bytes(), original)
@@ -175,7 +178,7 @@ class TestWindowsDemoPackage(unittest.TestCase):
         self.install()
         wrong_map = self.run_package("wrong map", mode="verifyoffline")
         self.assertNotEqual(wrong_map.returncode, 0)
-        self.assertIn("The walking graph is for", wrong_map.stderr)
+        self.assertIn(squashed("The walking graph is for"), squashed(wrong_map.stderr))
         self.assertFalse(self.archive.exists())
 
         self.install("--walking-graph", str(self.graph))
@@ -189,7 +192,7 @@ class TestWindowsDemoPackage(unittest.TestCase):
         self.assertEqual(set(record["TestReports"]), set(REPORTS))
         failed = self.run_package("bad reroute", "-WalkingGraph", str(self.graph), mode="verifyoffline")
         self.assertNotEqual(failed.returncode, 0)
-        self.assertIn("did not confirm a successful PFTFirstFloor.RefocusAfterReroute", failed.stderr)
+        self.assertIn(squashed("did not confirm a successful PFTFirstFloor.RefocusAfterReroute"), squashed(failed.stderr))
         self.assertEqual(manifest.read_bytes(), original)
 
     def test_basic_verification_records_three_checks(self):
