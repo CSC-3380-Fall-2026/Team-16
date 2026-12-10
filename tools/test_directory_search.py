@@ -40,6 +40,9 @@ class TestDirectorySearch(unittest.TestCase):
         # "pft1200" should find PFT 1200 just like the panel does
         self.assertEqual(search("pft1200", self.folder), [("Room", "PFT 1200", "PFT_1200")])
 
+    def test_search_with_extra_whitespace(self):
+        self.assertEqual(search(" pft1200 ", self.folder), [("Room", "PFT 1200", "PFT_1200")])
+
     def test_class_by_title_shows_time(self):
         results = search("object-oriented", self.folder)
         self.assertEqual(results, [("Class", "CSC 3380 - Object-Oriented Design (TR 12:00-13:20)", "PFT_1200")])
